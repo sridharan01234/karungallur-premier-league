@@ -92,7 +92,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         razorpaySignature: signature,
       },
       { new: true },
-    );
+    ).populate<{ area: { name: string } | null }>("area", "name");
 
     if (!updated) {
       const existing = (await Registration.findById(regId)
@@ -121,7 +121,26 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     if (!updated.smsSent) {
       try {
-        const message = `Your registration is confirmed! Registration ID: ${updated._id}. Fee paid: ₹${updated.registrationFee ?? DEFAULT_FEE}. Thank you.`;
+        const fee = updated.registrationFee ?? DEFAULT_FEE;
+        const areaName =
+          updated.area && typeof updated.area === "object" && "name" in updated.area
+            ? (updated.area as { name: string }).name
+            : "your area";
+        const regIdShort = String(updated._id).slice(-8).toUpperCase();
+
+        const message =
+          `Welcome to Karungallur Premier League! 🏏\n\n` +
+          `Dear ${updated.playerName},\n` +
+          `Your registration is confirmed!\n\n` +
+          `👤 Name: ${updated.playerName}\n` +
+          `🎂 Age: ${updated.playerAge} yrs\n` +
+          `📍 Area: ${areaName}\n` +
+          `💳 Fee Paid: ₹${fee}\n` +
+          `🆔 Reg ID: ${regIdShort}\n\n` +
+          `We are excited to have you on the field. ` +
+          `Best of luck for the tournament!\n\n` +
+          `- KPL Team`;
+
         await sendSMS(`+91${updated.phoneNumber}`, message);
         await Registration.findByIdAndUpdate(updated._id, { smsSent: true });
       } catch {
